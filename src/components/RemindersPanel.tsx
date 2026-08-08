@@ -8,8 +8,10 @@ import {
 } from "../settlement";
 import { Avatar } from "./Avatar";
 import { useToast } from "./Toast";
+import { sendReminderToDebtor } from "../data";
 
 export function RemindersPanel({
+  group,
   members,
   profiles,
   expenses,
@@ -20,7 +22,7 @@ export function RemindersPanel({
   expenses: Expense[];
 }) {
   const { push } = useToast();
-  const [hoursLeft, setHoursLeft] = useState(6);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   const activeMemberIds = members
     .filter((m) => m.status === "active" && m.profile_id)
@@ -46,10 +48,23 @@ export function RemindersPanel({
 
   const debtors = Array.from(byDebtor.keys());
 
-  const sendReminder = (debtorId: string) => {
-    const total = byDebtor.get(debtorId)!.reduce((s, x) => s + x.amount, 0);
-    push(`Reminder sent to ${nameOf(debtorId)} for ${formatMoney(round2(total))}`, "success");
-    setHoursLeft(6);
+  const sendReminder = async (debtorId: string) => {
+    setSendingId(debtorId);
+    try {
+      const result = await sendReminderToDebtor(group.id, debtorId);
+      if (result.emailsSent > 0) {
+        push(
+          `📧 Reminder emailed to ${nameOf(debtorId)} (${result.emailsSent} email${result.emailsSent > 1 ? "s" : ""} sent)`,
+          "success"
+        );
+      } else {
+        push(result.message || "No emails to send — all settled!", "success");
+      }
+    } catch (err: any) {
+      push(`Failed to send reminder: ${err.message}`, "error");
+    } finally {
+      setSendingId(null);
+    }
   };
 
   return (
@@ -67,11 +82,10 @@ export function RemindersPanel({
           </svg>
         </span>
         <div className="flex-1">
-          <p className="text-sm font-bold text-ink-800">Auto-reminder scheduled</p>
+          <p className="text-sm font-bold text-ink-800">Email reminders enabled</p>
           <p className="text-xs text-ink-500">
-            Next automatic nudge in{" "}
-            <span className="font-mono font-bold text-brand-700">{hoursLeft}h</span>{" "}
-            — the backend job will ping anyone still owing.
+            Click <span className="font-semibold text-brand-700">Send Reminder</span> to
+            email a payment nudge directly to anyone who owes money.
           </p>
         </div>
       </div>
@@ -97,6 +111,7 @@ export function RemindersPanel({
           {debtors.map((debtorId) => {
             const owes = byDebtor.get(debtorId)!;
             const total = round2(owes.reduce((s, x) => s + x.amount, 0));
+            const isSending = sendingId === debtorId;
             return (
               <div key={debtorId} className="card p-4">
                 <div className="flex items-center gap-3">
@@ -113,17 +128,24 @@ export function RemindersPanel({
                   <button
                     className="btn-soft px-3.5 py-2.5 text-sm"
                     onClick={() => sendReminder(debtorId)}
+                    disabled={isSending}
                   >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0">
-                      <path
-                        d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    Send Reminder
+                    {isSending ? (
+                      <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" strokeDasharray="31.4 31.4" strokeLinecap="round" />
+                      </svg>
+                    ) : (
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="shrink-0">
+                        <path
+                          d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                    {isSending ? "Sending…" : "Send Reminder"}
                   </button>
                 </div>
               </div>
@@ -133,7 +155,7 @@ export function RemindersPanel({
       )}
 
       <p className="px-2 text-center text-xs text-ink-400">
-        Reminders are a demo — no real messages are sent. The scheduled-job timer is mocked client-side.
+        Reminders are sent via email to group members with unsettled balances.
       </p>
     </div>
   );

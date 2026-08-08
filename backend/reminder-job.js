@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
 import { computeBalances, settleDebts } from "./src/settlement/calculator.js";
+import { sendReminderEmail } from "./src/email.js";
 
 dotenv.config();
 
@@ -46,6 +47,8 @@ async function runReminderJob() {
   }
 
   let remindersSent = 0;
+  let emailsSent = 0;
+  let emailsFailed = 0;
   let groupsSkipped = 0;
 
   for (const group of groups || []) {
@@ -76,8 +79,15 @@ async function runReminderJob() {
       supabase.from("settlements").select("*").eq("group_id", group.id).eq("status", "paid"),
     ]);
 
-    const memberIds = (memRes.data || []).map((m) => m.profile_id).filter(Boolean);
+    const members = (memRes.data || []).filter((m) => m.profile_id);
+    const memberIds = members.map((m) => m.profile_id);
     if (memberIds.length === 0) continue;
+
+    // Build profile_id → email lookup map
+    const emailMap = new Map();
+    for (const m of members) {
+      if (m.email) emailMap.set(m.profile_id, m.email);
+    }
 
     const balances = computeBalances(expRes.data || [], memberIds, setRes.data || []);
     const transactions = settleDebts(balances);
@@ -88,39 +98,83 @@ async function runReminderJob() {
         time: new Date().toISOString(),
         groupId: group.id,
         groupName: group.name,
-        message: "No unsettled balances found for group",
+        message: "No unsettled balances found for group — skipping (all settled!)",
       }));
       continue;
     }
 
-    // Unsettled debts exist! Prepare reminder details
-    const reminderSummary = {
-      groupId: group.id,
-      groupName: group.name,
-      unsettledTransactionsCount: transactions.length,
-      transactions: transactions.map((t) => ({
-        from: t.from,
-        to: t.to,
-        amount: t.amount,
-      })),
-      timestamp: now.toISOString(),
-    };
+    // Enrich transactions with email addresses for display
+    const enrichedTransactions = transactions.map((t) => ({
+      from: t.from,
+      to: t.to,
+      amount: t.amount,
+      fromEmail: emailMap.get(t.from) || t.from,
+      toEmail: emailMap.get(t.to) || t.to,
+    }));
 
+    // Determine which members are involved in unsettled transactions
+    const involvedMemberIds = new Set();
+    for (const t of transactions) {
+      involvedMemberIds.add(t.from); // debtor
+      involvedMemberIds.add(t.to);   // creditor
+    }
+
+    // Determine role for each involved member
+    const debtorIds = new Set(transactions.map((t) => t.from));
+    const creditorIds = new Set(transactions.map((t) => t.to));
+
+    // Log the reminder summary
     console.log(JSON.stringify({
       level: "info",
       time: now.toISOString(),
       groupId: group.id,
       groupName: group.name,
-      message: `[REMINDER] Group '${group.name}' has ${transactions.length} pending settlement transaction(s)`,
-      details: reminderSummary,
+      message: `[REMINDER] Group '${group.name}' has ${transactions.length} pending settlement(s)`,
+      transactions: enrichedTransactions,
+      involvedMembers: [...involvedMemberIds].map((id) => emailMap.get(id) || id),
     }));
 
-    // Send webhook if configured
+    // 4. Send real email reminders to each involved member
+    for (const memberId of involvedMemberIds) {
+      const memberEmail = emailMap.get(memberId);
+      if (!memberEmail) {
+        console.log(JSON.stringify({
+          level: "warn",
+          time: new Date().toISOString(),
+          groupId: group.id,
+          memberId,
+          message: "No email found for member — skipping email send",
+        }));
+        continue;
+      }
+
+      // Filter transactions relevant to this member
+      const relevantTransactions = enrichedTransactions.filter(
+        (t) => t.from === memberId || t.to === memberId
+      );
+
+      const role = debtorIds.has(memberId) ? "debtor" : "creditor";
+
+      const result = await sendReminderEmail(
+        memberEmail,
+        group.name,
+        relevantTransactions,
+        role
+      );
+
+      if (result.success) {
+        emailsSent++;
+      } else {
+        emailsFailed++;
+      }
+    }
+
+    // 5. Send webhook if configured (kept for backward compatibility)
     if (webhookUrl) {
       try {
         const textMessage = `🔔 *Settl Payment Reminder for ${group.name}*\n` +
           `There are ${transactions.length} pending settlement(s):\n` +
-          transactions.map((t) => `- User (${t.from}) owes User (${t.to}): ₹${t.amount}`).join("\n");
+          enrichedTransactions.map((t) => `- ${t.fromEmail} owes ${t.toEmail}: ₹${t.amount}`).join("\n");
 
         await fetch(webhookUrl, {
           method: "POST",
@@ -138,7 +192,7 @@ async function runReminderJob() {
       }
     }
 
-    // 4. Update last_reminded_at timestamp
+    // 6. Update last_reminded_at timestamp
     const { error: updateErr } = await supabase
       .from("groups")
       .update({ last_reminded_at: now.toISOString() })
@@ -161,6 +215,8 @@ async function runReminderJob() {
     level: "info",
     time: new Date().toISOString(),
     remindersSent,
+    emailsSent,
+    emailsFailed,
     groupsSkipped,
     message: "Completed scheduled Settl reminder job execution.",
   }));

@@ -363,3 +363,13 @@ export async function fetchPaidSettlements(groupId: string): Promise<Settlement[
     return [];
   }
 }
+
+export async function sendReminderToDebtor(
+  groupId: string,
+  debtorId?: string
+): Promise<{ message: string; emailsSent: number; emailsFailed: number }> {
+  return apiFetch(`/groups/${groupId}/remind`, {
+    method: "POST",
+    body: JSON.stringify(debtorId ? { debtorId } : {}),
+  });
+}

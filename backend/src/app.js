@@ -7,6 +7,7 @@ import healthRoutes from "./routes/health.js";
 import groupRoutes from "./routes/groups.js";
 import expenseRoutes from "./routes/expenses.js";
 import settlementRoutes from "./routes/settlements.js";
+import reminderRoutes from "./routes/reminders.js";
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use("/", healthRoutes);
 app.use("/", expenseRoutes);
 app.use("/", settlementRoutes);
 app.use("/groups", groupRoutes);
+app.use("/groups", reminderRoutes);
 
 // 404 handler
 app.use((req, res) => {
