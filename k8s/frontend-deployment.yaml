@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: image-registry.openshift-image-registry.svc:5000/pranil-shripad-dev/settl-frontend:latest
+          image: image-registry.openshift-image-registry.svc:5000/shashankmagare-dev/settl-frontend:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

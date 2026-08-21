@@ -46,7 +46,7 @@ settl/
 | **10. Health Probes** | Startup, Liveness, and Readiness probes configured on all application workloads. | [`k8s/backend-deployment.yaml`](file://k8s/backend-deployment.yaml) (`/healthz`) |
 | **11. Persistent Storage** | PersistentVolumeClaim requesting persistent storage for backend state/uploads. | [`k8s/pvc.yaml`](file://k8s/pvc.yaml) (`settl-backend-pvc`) |
 | **12. Monitoring & Logging** | Real-time monitoring metrics and log streams available via Prometheus and OpenShift Console. | OpenShift Console $\rightarrow$ **Observe** $\rightarrow$ **Dashboards / Metrics** |
-| **13. Live Demonstration** | Operational frontend and backend HTTPS endpoints. | **Frontend**: [settl-frontend-route](https://settl-frontend-route-pranil-shripad-dev.apps.rm3.7wse.p1.openshiftapps.com)<br>**Backend**: [settl-backend-route](https://settl-backend-route-pranil-shripad-dev.apps.rm3.7wse.p1.openshiftapps.com) |
+| **13. Live Demonstration** | Operational frontend and backend HTTPS endpoints. | **Frontend**: [settl-frontend-route](https://settl-frontend-route-shashankmagare-dev.apps.rm1.0a51.p1.openshiftapps.com)<br>**Backend**: [settl-backend-route](https://settl-backend-route-shashankmagare-dev.apps.rm1.0a51.p1.openshiftapps.com) |
 
 ---
 
@@ -86,15 +86,15 @@ Execute these commands to demonstrate your complete deployment live during evalu
 
 ```bash
 # 1. Get complete cluster status (Pods, Services, Routes, HPA, CronJob)
-oc get pods,svc,route,hpa,cronjob,pvc -n pranil-shripad-dev
+oc get pods,svc,route,hpa,cronjob,pvc -n shashankmagare-dev
 
 # 2. Test live HTTPS backend health check route
-curl -s https://settl-backend-route-pranil-shripad-dev.apps.rm3.7wse.p1.openshiftapps.com/healthz
+curl -s https://settl-backend-route-shashankmagare-dev.apps.rm1.0a51.p1.openshiftapps.com/healthz
 
 # 3. Test live HTTPS frontend route
-curl -s https://settl-frontend-route-pranil-shripad-dev.apps.rm3.7wse.p1.openshiftapps.com
+curl -s https://settl-frontend-route-shashankmagare-dev.apps.rm1.0a51.p1.openshiftapps.com
 
 # 4. Trigger the serverless/event-driven reminder job manually
-oc create job settl-reminder-demo --from=cronjob/settl-reminder-job -n pranil-shripad-dev
-oc logs job/settl-reminder-demo -n pranil-shripad-dev
+oc create job settl-reminder-demo --from=cronjob/settl-reminder-job -n shashankmagare-dev
+oc logs job/settl-reminder-demo -n shashankmagare-dev
 ```

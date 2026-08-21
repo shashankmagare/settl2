@@ -2,7 +2,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: settl-backend-pvc
-  namespace: pranil-shripad-dev
+  namespace: shashankmagare-dev
 spec:
   accessModes:
     - ReadWriteOnce

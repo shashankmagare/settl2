@@ -2,7 +2,7 @@ apiVersion: tekton.dev/v1beta1
 kind: Pipeline
 metadata:
   name: settl-pipeline
-  namespace: pranil-shripad-dev
+  namespace: shashankmagare-dev
 spec:
   params:
     - name: GIT_REPO
@@ -43,7 +43,7 @@ apiVersion: tekton.dev/v1beta1
 kind: PipelineRun
 metadata:
   name: settl-pipeline-run-1
-  namespace: pranil-shripad-dev
+  namespace: shashankmagare-dev
 spec:
   pipelineRef:
     name: settl-pipeline

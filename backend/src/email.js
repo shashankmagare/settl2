@@ -11,7 +11,7 @@ function getResend() {
 
 const FRONTEND_URL =
   process.env.FRONTEND_URL ||
-  "https://settl-frontend-route-pranil-shripad-dev.apps.rm3.7wse.p1.openshiftapps.com";
+  "https://settl-frontend-route-shashankmagare-dev.apps.rm1.0a51.p1.openshiftapps.com";
 
 /**
  * Build a clean HTML email body for a payment reminder.

@@ -60,13 +60,13 @@ jobs:
           oc login --token=${{ secrets.OC_TOKEN }} --server=${{ secrets.OC_SERVER }}
           
           # Trigger OpenShift BuildConfig for frontend
-          oc start-build bc/settl-frontend -n pranil-shripad-dev --follow || true
+          oc start-build bc/settl-frontend -n shashankmagare-dev --follow || true
           
           # Perform backend rolling update
           if [ "${{ steps.check_secrets.outputs.has_quay }}" = "true" ]; then
-            oc set image deployment/settl-backend backend=quay.io/${{ secrets.QUAY_USERNAME }}/settl-backend:${{ github.sha }} -n pranil-shripad-dev
+            oc set image deployment/settl-backend backend=quay.io/${{ secrets.QUAY_USERNAME }}/settl-backend:${{ github.sha }} -n shashankmagare-dev
           else
-            oc rollout restart deployment/settl-backend -n pranil-shripad-dev
+            oc rollout restart deployment/settl-backend -n shashankmagare-dev
           fi
           
-          oc rollout status deployment/settl-backend -n pranil-shripad-dev
+          oc rollout status deployment/settl-backend -n shashankmagare-dev
