@@ -35,17 +35,32 @@ jobs:
         run: |
           echo "${{ secrets.QUAY_PASSWORD }}" | docker login quay.io -u "${{ secrets.QUAY_USERNAME }}" --password-stdin
 
+      - name: Resolve Quay namespace
+        if: steps.check_secrets.outputs.has_quay == 'true'
+        run: |
+          QUAY_NAMESPACE="${{ secrets.QUAY_NAMESPACE }}"
+          if [ -z "$QUAY_NAMESPACE" ]; then
+            QUAY_NAMESPACE="${{ secrets.QUAY_USERNAME }}"
+            QUAY_NAMESPACE="${QUAY_NAMESPACE%%+*}"
+          fi
+          QUAY_NAMESPACE="$(echo "$QUAY_NAMESPACE" | tr '[:upper:]' '[:lower:]')"
+          if ! [[ "$QUAY_NAMESPACE" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]; then
+            echo "::error ::Invalid Quay namespace '$QUAY_NAMESPACE'. Set QUAY_NAMESPACE secret to a valid repository namespace."
+            exit 1
+          fi
+          echo "QUAY_NAMESPACE=$QUAY_NAMESPACE" >> "$GITHUB_ENV"
+
       - name: Build and push frontend image to Quay
         if: steps.check_secrets.outputs.has_quay == 'true'
         run: |
-          docker build -t quay.io/${{ secrets.QUAY_USERNAME }}/settl-frontend:${{ github.sha }} -f Dockerfile .
-          docker push quay.io/${{ secrets.QUAY_USERNAME }}/settl-frontend:${{ github.sha }}
+          docker build -t quay.io/$QUAY_NAMESPACE/settl-frontend:${{ github.sha }} -f Dockerfile .
+          docker push quay.io/$QUAY_NAMESPACE/settl-frontend:${{ github.sha }}
 
       - name: Build and push backend image to Quay
         if: steps.check_secrets.outputs.has_quay == 'true'
         run: |
-          docker build -t quay.io/${{ secrets.QUAY_USERNAME }}/settl-backend:${{ github.sha }} -f backend/Dockerfile backend
-          docker push quay.io/${{ secrets.QUAY_USERNAME }}/settl-backend:${{ github.sha }}
+          docker build -t quay.io/$QUAY_NAMESPACE/settl-backend:${{ github.sha }} -f backend/Dockerfile backend
+          docker push quay.io/$QUAY_NAMESPACE/settl-backend:${{ github.sha }}
 
       - name: Install oc CLI
         if: steps.check_secrets.outputs.has_openshift == 'true'
@@ -64,7 +79,7 @@ jobs:
           
           # Perform backend rolling update
           if [ "${{ steps.check_secrets.outputs.has_quay }}" = "true" ]; then
-            oc set image deployment/settl-backend backend=quay.io/${{ secrets.QUAY_USERNAME }}/settl-backend:${{ github.sha }} -n shashankmagare-dev
+            oc set image deployment/settl-backend backend=quay.io/$QUAY_NAMESPACE/settl-backend:${{ github.sha }} -n shashankmagare-dev
           else
             oc rollout restart deployment/settl-backend -n shashankmagare-dev
           fi
