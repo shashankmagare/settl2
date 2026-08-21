@@ -61,7 +61,7 @@ export function RemindersPanel({
         push(result.message || "No emails to send — all settled!", "success");
       }
     } catch (err: any) {
-      push(`Failed to send reminder: ${err.message}`, "error");
+      push(`Failed to send reminder: ${err.message}`, "warn");
     } finally {
       setSendingId(null);
     }
